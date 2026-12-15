@@ -1,7 +1,13 @@
 import { apiClient } from '@/shared/config/api';
-import type { Product, ApiProductResponse, ProductsMeta, CreateProductData } from '../types';
+import type {
+  Product,
+  ApiProductResponse,
+  ProductsMeta,
+  CreateProductData,
+  UpdateProductData,
+} from '../types';
 
-export type { Product, ApiProductResponse, CreateProductData };
+export type { Product, ApiProductResponse, CreateProductData, UpdateProductData };
 
 function normalizeProduct(item: ApiProductResponse): Product {
   return {
@@ -54,6 +60,16 @@ export async function createProduct(payload: CreateProductData): Promise<{ id: s
   } catch (error) {
     console.log('Payload:', payload);
     console.error('❌ [createProduct] Error:', error instanceof Error ? error.message : error);
+    throw error;
+  }
+}
+
+export async function updateProduct(id: string, payload: UpdateProductData): Promise<void> {
+  try {
+    await apiClient.patch(`/products/${id}`, payload);
+  } catch (error) {
+    console.log('Payload:', payload);
+    console.error('❌ [updateProduct] Error:', error instanceof Error ? error.message : error);
     throw error;
   }
 }

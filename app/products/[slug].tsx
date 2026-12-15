@@ -36,7 +36,10 @@ export default function ProductoDetalleScreen() {
   const deleteProductsMutation = useDeleteProductsMutation();
   const [confirmDeleteOpen, setConfirmDeleteOpen] = React.useState(false);
 
-  const handleEdit = () => Alert.alert('Editar', `Editar producto: ${product?.name}`);
+  const handleEdit = () => {
+    menuTriggerRef.current?.close();
+    router.push({ pathname: '/products/[slug]/edit', params: { slug: productId } });
+  };
   const handleShare = async () => {
     if (!product) return;
     try {

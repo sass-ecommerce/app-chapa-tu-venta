@@ -1,0 +1,9 @@
+{
+  "chat.tools.terminal.autoApprove": {
+    "npm audit": true,
+    "/^npm audit --json 2>/dev/null \\| python3 -c 'import sys,json; d=json\\.load\\(sys\\.stdin\\); print\\(\"metadata:\", json\\.dumps\\(d\\.get\\(\"metadata\",\\{\\}\\), indent=2\\)\\); print\\(\"\\\\\\\\nVULNERABILITIES:\"\\); \\[print\\(json\\.dumps\\(\\{\"package\":k, \\*\\*\\{x:v\\.get\\(x\\) for x in \\(\"severity\",\"isDirect\",\"via\",\"effects\",\"range\",\"nodes\",\"fixAvailable\"\\)\\}\\}, indent=2\\)\\) for k,v in d\\.get\\(\"vulnerabilities\",\\{\\}\\)\\.items\\(\\)\\]'$/": {
+      "approve": true,
+      "matchCommandLine": true
+    }
+  }
+}

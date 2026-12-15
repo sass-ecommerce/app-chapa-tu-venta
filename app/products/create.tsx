@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { View, ScrollView, Alert, Pressable, useWindowDimensions } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 
 import { Stack, useRouter } from 'expo-router';
@@ -23,14 +22,20 @@ import {
 } from 'lucide-react-native';
 import { CategoryPicker } from '@/features/categories';
 import {
+  useAddProductPhotosMutation,
   useCreateProductMutation,
-  useUploadProductImageMutation,
 } from '@/features/products/queries';
 import {
-  PRODUCT_ATTRIBUTE_OPTIONS,
-  PRODUCT_ATTRIBUTE_VALUE_SUGGESTIONS,
-} from '@/features/products/constants';
-import type { ProductAttributeInput } from '@/features/products/types';
+  MAX_PRODUCT_IMAGES as MAX_IMAGES,
+  pickProductImages,
+} from '@/features/products/utils/pick-product-images';
+import type { LocalProductImage } from '@/features/products/api/product-images';
+import {
+  AttributeRowsEditor,
+  hasDuplicateAttributeRows,
+  toAttributeInputs,
+  type AttributeRowState,
+} from '@/features/products/components/attribute-rows-editor';
 import { ScreenHeader } from '@/shared/components/screen-header';
 
 import { Text } from '@/shared/components/ui/text';
@@ -38,47 +43,13 @@ import { Input } from '@/shared/components/ui/input';
 import { Button } from '@/shared/components/ui/button';
 import { Label } from '@/shared/components/ui/label';
 import { Switch } from '@/shared/components/ui/switch';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-  type Option,
-} from '@/shared/components/ui/select';
 import { AnimatedCard } from '@/shared/components/ui/animated-card';
 import { Icon } from '@/shared/components/ui/icon';
 import { ANIMATION } from '@/shared/config/constants';
 import { cn } from '@/shared/utils/utils';
 
-type ImageAsset = {
-  uri: string;
-  mimeType: string;
-  fileName: string;
-};
-
-const EXT_TO_MIME: Record<string, string> = {
-  heic: 'image/heic',
-  heif: 'image/heif',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-};
-
-const MAX_IMAGES = 6;
-const CUSTOM_ATTRIBUTE_VALUE = '__custom__';
 const DESCRIPTION_MIN_HEIGHT = 90;
 const DESCRIPTION_MAX_HEIGHT = 200;
-
-type AttributeRowState = {
-  attributeKey: string;
-  attributeLabel: string;
-  value: string;
-  isCustomValue: boolean;
-};
 
 type StepId = 'info' | 'photos' | 'price' | 'attributes' | 'config';
 
@@ -162,26 +133,12 @@ export default function CreateProductScreen() {
   const [categoryName, setCategoryName] = React.useState<string | null>(null);
   const [categoryTouched, setCategoryTouched] = React.useState(false);
   const [descriptionHeight, setDescriptionHeight] = React.useState(DESCRIPTION_MIN_HEIGHT);
-  const [imageAssets, setImageAssets] = React.useState<ImageAsset[]>([]);
+  const [imageAssets, setImageAssets] = React.useState<LocalProductImage[]>([]);
   const [openStep, setOpenStep] = React.useState<StepId>('info');
   const createMutation = useCreateProductMutation();
-  const uploadImageMutation = useUploadProductImageMutation();
+  const addPhotosMutation = useAddProductPhotosMutation();
 
   const toggleStep = (id: StepId) => setOpenStep((prev) => (prev === id ? ('' as StepId) : id));
-
-  const addImageAsset = (asset: ImagePicker.ImagePickerAsset) => {
-    const uriExt = asset.uri.split('.').pop()?.toLowerCase();
-    const mimeType = asset.mimeType ?? EXT_TO_MIME[uriExt ?? ''] ?? 'image/jpeg';
-    const ext = mimeType.split('/')[1] ?? uriExt ?? 'jpeg';
-    setImageAssets((prev) => [
-      ...prev,
-      {
-        uri: asset.uri,
-        mimeType,
-        fileName: asset.fileName ?? `product_${Date.now()}.${ext}`,
-      },
-    ]);
-  };
 
   const removeImageAsset = (index: number) => {
     setImageAssets((prev) => prev.filter((_, i) => i !== index));
@@ -189,101 +146,10 @@ export default function CreateProductScreen() {
 
   const [attributeRows, setAttributeRows] = React.useState<AttributeRowState[]>([]);
 
-  const addAttributeRow = () => {
-    setAttributeRows((prev) => [
-      ...prev,
-      { attributeKey: '', attributeLabel: '', value: '', isCustomValue: false },
-    ]);
-    setOpenStep('attributes');
-  };
-
-  const removeAttributeRow = (index: number) => {
-    setAttributeRows((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const updateAttributeType = (index: number, option: Option) => {
-    setAttributeRows((prev) =>
-      prev.map((row, i) =>
-        i === index
-          ? {
-              attributeKey: option?.value ?? '',
-              attributeLabel: option?.label ?? '',
-              value: '',
-              isCustomValue: false,
-            }
-          : row
-      )
+  const pickImage = () =>
+    pickProductImages(imageAssets.length, (picked) =>
+      setImageAssets((prev) => [...prev, ...picked].slice(0, MAX_IMAGES))
     );
-  };
-
-  const updateAttributeValueOption = (index: number, option: Option) => {
-    setAttributeRows((prev) =>
-      prev.map((row, i) => {
-        if (i !== index) return row;
-        if (option?.value === CUSTOM_ATTRIBUTE_VALUE) {
-          return { ...row, value: '', isCustomValue: true };
-        }
-        return { ...row, value: option?.value ?? '', isCustomValue: false };
-      })
-    );
-  };
-
-  const updateAttributeValueText = (index: number, text: string) => {
-    setAttributeRows((prev) => prev.map((row, i) => (i === index ? { ...row, value: text } : row)));
-  };
-
-  const switchAttributeValueToList = (index: number) => {
-    setAttributeRows((prev) =>
-      prev.map((row, i) => (i === index ? { ...row, isCustomValue: false, value: '' } : row))
-    );
-  };
-
-  const availableOptionsFor = (_rowIndex: number) => PRODUCT_ATTRIBUTE_OPTIONS;
-
-  const openCamera = async () => {
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permiso necesario', 'Necesitamos acceso a tu cámara para tomar fotos.');
-      return;
-    }
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ['images'],
-      quality: 0.8,
-    });
-    if (!result.canceled) {
-      addImageAsset(result.assets[0]);
-    }
-  };
-
-  const openLibrary = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permiso necesario', 'Necesitamos acceso a tu biblioteca de fotos.');
-      return;
-    }
-    const remaining = MAX_IMAGES - imageAssets.length;
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.8,
-      allowsMultipleSelection: true,
-      selectionLimit: remaining,
-    });
-    if (!result.canceled) {
-      result.assets.forEach(addImageAsset);
-    }
-  };
-
-  const pickImage = () => {
-    if (imageAssets.length >= MAX_IMAGES) {
-      Alert.alert('Límite alcanzado', `Puedes subir un máximo de ${MAX_IMAGES} imágenes.`);
-      return;
-    }
-    Alert.alert('Imagen del producto', 'Elige una opción', [
-      { text: 'Cámara', onPress: openCamera },
-      { text: 'Biblioteca de fotos', onPress: openLibrary },
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
-  };
 
   const form = useForm({
     defaultValues: {
@@ -295,9 +161,7 @@ export default function CreateProductScreen() {
     },
     onSubmit: async ({ value }) => {
       try {
-        const validAttributes: ProductAttributeInput[] = attributeRows
-          .filter((row) => row.attributeKey && row.value.trim().length > 0)
-          .map(({ attributeKey, attributeLabel, value }) => ({ attributeKey, attributeLabel, value }));
+        const validAttributes = toAttributeInputs(attributeRows);
 
         const { id } = await createMutation.mutateAsync({
           name: value.name,
@@ -308,15 +172,8 @@ export default function CreateProductScreen() {
           attributes: validAttributes.length > 0 ? validAttributes : undefined,
         });
 
-        for (let i = 0; i < imageAssets.length; i++) {
-          const img = imageAssets[i];
-          await uploadImageMutation.mutateAsync({
-            fileUri: img.uri,
-            fileName: img.fileName,
-            contentType: img.mimeType,
-            primaryIdentifier: id,
-            secondaryIdentifier: String(i),
-          });
+        if (imageAssets.length > 0) {
+          await addPhotosMutation.mutateAsync({ productId: id, images: imageAssets });
         }
 
         Alert.alert('Éxito', 'Producto creado correctamente', [
@@ -328,31 +185,7 @@ export default function CreateProductScreen() {
     },
   });
 
-  const findDuplicateAttributeRowIndex = (index: number) => {
-    const row = attributeRows[index];
-    if (!row.attributeKey || row.value.trim().length === 0) return -1;
-    return attributeRows.findIndex(
-      (r, i) =>
-        i !== index &&
-        r.attributeKey === row.attributeKey &&
-        r.value.trim().toLowerCase() === row.value.trim().toLowerCase()
-    );
-  };
-
-  const hasDuplicateAttributeValues = attributeRows.some(
-    (_, index) => findDuplicateAttributeRowIndex(index) !== -1
-  );
-
-  const availableValueSuggestionsFor = (rowIndex: number, suggestions: string[]) => {
-    const row = attributeRows[rowIndex];
-    return suggestions.filter(
-      (s) =>
-        s === row.value ||
-        !attributeRows.some(
-          (r, i) => i !== rowIndex && r.attributeKey === row.attributeKey && r.value === s
-        )
-    );
-  };
+  const hasDuplicateAttributeValues = hasDuplicateAttributeRows(attributeRows);
 
   const attributesComplete =
     attributeRows.every((row) => row.attributeKey && row.value.trim().length > 0) &&
@@ -658,114 +491,7 @@ export default function CreateProductScreen() {
                       isOpen={openStep === 'attributes'}
                       onToggle={() => toggleStep('attributes')}
                       delay={ANIMATION.STAGGER * 3}>
-                      {attributeRows.length > 0 && (
-                        <View className="mb-3 gap-2">
-                          {attributeRows.map((row, index) => {
-                            const suggestions =
-                              PRODUCT_ATTRIBUTE_VALUE_SUGGESTIONS[row.attributeKey] ?? [];
-                            const showValueList = suggestions.length > 0 && !row.isCustomValue;
-                            const isDuplicateValue = findDuplicateAttributeRowIndex(index) !== -1;
-
-                            return (
-                              <View key={index} className="gap-1.5">
-                                <View className="flex-row items-center gap-2">
-                                  <Select
-                                    value={
-                                      row.attributeKey
-                                        ? { value: row.attributeKey, label: row.attributeLabel }
-                                        : undefined
-                                    }
-                                    onValueChange={(option) => updateAttributeType(index, option)}>
-                                    <SelectTrigger className="flex-1">
-                                      <SelectValue placeholder="Tipo" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectGroup>
-                                        {availableOptionsFor(index).map((opt) => (
-                                          <SelectItem key={opt.value} label={opt.label} value={opt.value}>
-                                            {opt.label}
-                                          </SelectItem>
-                                        ))}
-                                      </SelectGroup>
-                                    </SelectContent>
-                                  </Select>
-
-                                  {showValueList ? (
-                                    <Select
-                                      value={row.value ? { value: row.value, label: row.value } : undefined}
-                                      onValueChange={(option) => updateAttributeValueOption(index, option)}>
-                                      <SelectTrigger className="flex-1">
-                                        <SelectValue placeholder="Valor" />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        <SelectGroup>
-                                          {availableValueSuggestionsFor(index, suggestions).map(
-                                            (suggestion) => (
-                                              <SelectItem
-                                                key={suggestion}
-                                                label={suggestion}
-                                                value={suggestion}>
-                                                {suggestion}
-                                              </SelectItem>
-                                            )
-                                          )}
-                                        </SelectGroup>
-                                        <SelectSeparator />
-                                        <SelectItem
-                                          label="Personalizado (escribir)"
-                                          value={CUSTOM_ATTRIBUTE_VALUE}>
-                                          Personalizado (escribir)
-                                        </SelectItem>
-                                      </SelectContent>
-                                    </Select>
-                                  ) : (
-                                    <Input
-                                      placeholder="Valor"
-                                      value={row.value}
-                                      onChangeText={(text) => updateAttributeValueText(index, text)}
-                                      editable={!!row.attributeKey}
-                                      className={cn(
-                                        'h-10 flex-1',
-                                        !row.attributeKey && 'opacity-50',
-                                        isDuplicateValue && 'border-destructive'
-                                      )}
-                                    />
-                                  )}
-
-                                  <Pressable
-                                    onPress={() => removeAttributeRow(index)}
-                                    className="h-10 w-10 items-center justify-center rounded-lg border border-border bg-muted/20 active:opacity-70">
-                                    <Icon as={X} className="text-muted-foreground" size={16} />
-                                  </Pressable>
-                                </View>
-
-                                {row.isCustomValue && suggestions.length > 0 && (
-                                  <Pressable
-                                    onPress={() => switchAttributeValueToList(index)}
-                                    className="self-start active:opacity-70">
-                                    <Text className="text-xs font-medium text-primary">
-                                      Volver a la lista
-                                    </Text>
-                                  </Pressable>
-                                )}
-
-                                {isDuplicateValue && (
-                                  <Text className="text-xs font-medium text-destructive">
-                                    Este valor ya fue agregado para este atributo
-                                  </Text>
-                                )}
-                              </View>
-                            );
-                          })}
-                        </View>
-                      )}
-
-                      <Pressable
-                        onPress={addAttributeRow}
-                        className="flex-row items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 px-4 py-3 active:opacity-70">
-                        <Icon as={Plus} className="text-primary" size={16} />
-                        <Text className="text-sm font-medium text-primary">Agregar atributo</Text>
-                      </Pressable>
+                      <AttributeRowsEditor rows={attributeRows} onChange={setAttributeRows} />
                     </StepCard>
 
                     {/* Paso 5: Configuración */}

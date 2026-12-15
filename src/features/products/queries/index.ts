@@ -1,9 +1,14 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getProductsPage, getProduct, createProduct, deleteProduct } from '../api/products';
-import { getPresignedUploadUrl, uploadToS3 } from '@/shared/config/storage';
-import { STORAGE_FOLDERS } from '@/shared/config/constants';
-import { compressProductImage } from '@/shared/utils/image-compression';
-import type { CreateProductData } from '../types';
+import {
+  getProductsPage,
+  getProduct,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+} from '../api/products';
+import { uploadProductImageFile, type LocalProductImage } from '../api/product-images';
+import { uploadNewPhotos, type EditablePhoto } from '../utils/photo-edits';
+import type { CreateProductData, UpdateProductData } from '../types';
 
 export const productKeys = {
   all: ['products'] as const,
@@ -39,32 +44,23 @@ export function useProductQuery(id: string) {
   });
 }
 
-export function useUploadProductImageMutation() {
+/** Uploads a new product's photos and adds them, in order (the first is the cover). */
+export function useAddProductPhotosMutation() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({
-      fileUri,
-      fileName,
-      contentType,
-      primaryIdentifier,
-      secondaryIdentifier,
+      productId,
+      images,
     }: {
-      fileUri: string;
-      fileName: string;
-      contentType: string;
-      primaryIdentifier: string;
-      secondaryIdentifier?: string;
+      productId: string;
+      images: LocalProductImage[];
     }) => {
-      const compressed = await compressProductImage({ uri: fileUri, contentType });
-
-      const { uploadUrl, key } = await getPresignedUploadUrl({
-        folder: STORAGE_FOLDERS.PRODUCTS,
-        fileName,
-        contentType: compressed.contentType,
-        primaryIdentifier,
-        secondaryIdentifier,
-      });
-      await uploadToS3(uploadUrl, compressed.uri, compressed.contentType);
-      return { key };
+      const keys: string[] = [];
+      for (const image of images) keys.push(await uploadProductImageFile(productId, image));
+      await updateProduct(productId, { images: keys.map((s3Key) => ({ s3Key })) });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: productKeys.all });
     },
   });
 }
@@ -72,6 +68,34 @@ export function useUploadProductImageMutation() {
 export function useCreateProductMutation() {
   return useMutation({
     mutationFn: (data: CreateProductData) => createProduct(data),
+  });
+}
+
+/**
+ * Saves an edit in one request. With `photos`, the new ones are uploaded first
+ * and the final list goes in the same PATCH, so fields and photos are saved
+ * together or not at all.
+ */
+export function useSaveProductEditsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      changes,
+      photos,
+      onPhotosUploaded,
+    }: {
+      id: string;
+      changes: UpdateProductData;
+      photos?: EditablePhoto[];
+      onPhotosUploaded: (photos: EditablePhoto[]) => void;
+    }) => {
+      const images = photos ? await uploadNewPhotos(id, photos, onPhotosUploaded) : undefined;
+      await updateProduct(id, images ? { ...changes, images } : changes);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: productKeys.all });
+    },
   });
 }
 

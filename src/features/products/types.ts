@@ -74,4 +74,15 @@ export interface CreateProductData {
   attributes?: ProductAttributeInput[];
 }
 
-export interface UpdateProductData extends Partial<CreateProductData> {}
+/** An image the product already has, or a file just uploaded to S3. */
+export type ProductImageRef = { id: string } | { s3Key: string };
+
+export interface UpdateProductData extends Partial<Omit<CreateProductData, 'description'>> {
+  /** `null` clears the description. */
+  description?: string | null;
+  /**
+   * The product's final image list, in order (the first one is the cover).
+   * Images left out are removed; omit it to leave the images as they are.
+   */
+  images?: ProductImageRef[];
+}

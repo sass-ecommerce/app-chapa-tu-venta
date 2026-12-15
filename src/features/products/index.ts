@@ -9,6 +9,8 @@ export {
   useProductsInfiniteQuery,
   useProductQuery,
   useCreateProductMutation,
+  useSaveProductEditsMutation,
+  useAddProductPhotosMutation,
   useDeleteProductsMutation,
   productKeys,
 } from './queries';
