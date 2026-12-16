@@ -60,6 +60,7 @@ function Routes() {
       <Stack.Screen name="(auth)/forgot-password" />
       <Stack.Screen name="(auth)/reset-password" />
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="sign-out" options={{ gestureEnabled: false, animation: 'fade' }} />
       <Stack.Screen name="(onboarding)/register-store" />
       <Stack.Screen name="products/[slug]" />
       <Stack.Screen name="products/create" />

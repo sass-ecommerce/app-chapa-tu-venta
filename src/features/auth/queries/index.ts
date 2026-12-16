@@ -9,7 +9,6 @@ import {
   confirmRegistration,
   resendCode,
   loginUser,
-  logoutUser,
   forgotPasswordRequest,
   resetPasswordRequest,
   getOnboardingStatus,
@@ -140,13 +139,14 @@ export function useOnboardingStatusMutation() {
   });
 }
 
+/**
+ * Lleva a la pantalla /sign-out, que muestra la carga, cierra la sesión
+ * (logoutUser), limpia la caché y termina en el login.
+ */
 export function useLogoutMutation() {
-  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => logoutUser(),
-    onSettled: () => {
-      queryClient.removeQueries({ queryKey: authKeys.me });
-      router.replace('/(auth)/sign-in');
+    mutationFn: async () => {
+      router.replace('/sign-out');
     },
   });
 }

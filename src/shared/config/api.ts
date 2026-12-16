@@ -19,6 +19,8 @@ export const apiClient = axios.create({
 type TrackedRequestConfig = InternalAxiosRequestConfig & {
   _logId?: string;
   _startTime?: number;
+  /** La petición salió sin token porque no había sesión. */
+  _anonymous?: boolean;
 };
 
 // ─── Request interceptor ─────────────────────────────────────────────────────
@@ -26,6 +28,7 @@ type TrackedRequestConfig = InternalAxiosRequestConfig & {
 
 apiClient.interceptors.request.use(async (config: TrackedRequestConfig) => {
   const token = await getAccessToken().catch(() => null);
+  config._anonymous = !token;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
     console.log(`[API] ➡️  ${config.method?.toUpperCase()} ${config.url}`);
@@ -103,9 +106,21 @@ apiClient.interceptors.response.use(
     }
 
     // ── Regla 2: cualquier error que no sea 401 (o sin config) pasa directo ──
+    // console.warn y no console.error: en desarrollo console.error abre LogBox
+    // por cada error HTTP que la pantalla ya maneja.
     if (!originalRequest || status !== 401 || originalRequest._retry) {
-      console.warn(`[API] ❌ ${status ?? 'SIN_RESPUESTA'} ${url} — propagando error al caller`);
-      console.error(`[API] Detalles del error:`, error.response?.data ?? error.message ?? error);
+      console.warn(
+        `[API] ❌ ${status ?? 'SIN_RESPUESTA'} ${url} — propagando error al caller`,
+        error.response?.data ?? error.message ?? error
+      );
+      return Promise.reject(error);
+    }
+
+    // ── 401 sin sesión: no hay nada que refrescar ni que cerrar ──
+    // Pasa justo después del logout: una pantalla que sigue montada vuelve a
+    // pedir datos (p. ej. /users/me al recuperar el foco) y sale sin token.
+    if (originalRequest._anonymous) {
+      console.log(`[API] 401 en ${url} sin sesión activa — no se intenta refresh`);
       return Promise.reject(error);
     }
 
@@ -119,7 +134,7 @@ apiClient.interceptors.response.use(
       originalRequest.headers.Authorization = `Bearer ${token}`;
       return apiClient(originalRequest);
     } catch (refreshError) {
-      console.error('[API] 🚨 Refresh falló — cerrando sesión', refreshError);
+      console.warn('[API] 🚨 Refresh falló — cerrando sesión', refreshError);
       await clearSessionAndRedirect();
       return Promise.reject(refreshError);
     }

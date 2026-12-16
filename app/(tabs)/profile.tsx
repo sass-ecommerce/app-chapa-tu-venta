@@ -13,8 +13,7 @@ import { useColorScheme } from 'nativewind';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { authKeys, useCurrentUserQuery } from '@/features/auth';
-import { logoutUser } from '@/features/profile';
+import { useCurrentUserQuery } from '@/features/auth';
 import { StoreCard, storeKeys } from '@/features/stores';
 
 import {
@@ -140,19 +139,10 @@ export default function PerfilScreen() {
       {
         text: 'Cerrar Sesión',
         style: 'destructive',
-        onPress: async () => {
-          try {
-            setIsSigningOut(true);
-            await logoutUser();
-          } catch (error) {
-            console.error('❌ [Profile] Sign out error:', error);
-          } finally {
-            // logoutUser siempre limpia los datos locales, incluso si la llamada
-            // al servidor falla, así que se navega a sign-in en cualquier caso.
-            queryClient.removeQueries({ queryKey: authKeys.me });
-            router.replace('/(auth)/sign-in');
-            setIsSigningOut(false);
-          }
+        // La pantalla /sign-out muestra la carga, cierra la sesión y lleva al login.
+        onPress: () => {
+          setIsSigningOut(true);
+          router.replace('/sign-out');
         },
       },
     ]);
