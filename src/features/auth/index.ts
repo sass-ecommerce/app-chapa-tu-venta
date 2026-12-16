@@ -27,7 +27,6 @@ export {
   useUpdateProfileMutation,
   useRegisterMutation,
   useLoginMutation,
-  useGoogleLoginMutation,
   useConfirmRegistrationMutation,
   useResendCodeMutation,
   useForgotPasswordMutation,

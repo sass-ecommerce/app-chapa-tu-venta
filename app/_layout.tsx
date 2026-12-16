@@ -1,5 +1,7 @@
 import '@/global.css';
 
+import { configureAmplify } from '@/shared/config/amplify';
+
 import { NAV_THEME } from '@/shared/context/theme';
 import { NetworkInspector } from '@/shared/components/dev/network-inspector';
 import { ThemeProvider } from '@react-navigation/native';
@@ -10,6 +12,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+configureAmplify();
 
 export {
   // Catch any errors thrown by the Layout component.

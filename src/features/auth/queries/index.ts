@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { router } from 'expo-router';
 
 import { authStorage } from '../utils/storage';
-import { decodeIdTokenClaims, exchangeGoogleAuthCode } from '../utils/cognito';
 
 import {
   registerUser,
@@ -48,7 +47,7 @@ async function fetchAndStoreUser(): Promise<User | null> {
   }
 }
 
-async function syncCurrentUser(queryClient: QueryClient): Promise<void> {
+export async function syncCurrentUser(queryClient: QueryClient): Promise<void> {
   const user = await fetchAndStoreUser();
   queryClient.setQueryData(authKeys.me, user);
 }
@@ -98,35 +97,6 @@ export function useLoginMutation() {
           email: variables.email,
           firstName: '',
           lastName: '',
-        }),
-      ]);
-      await syncCurrentUser(queryClient);
-    },
-  });
-}
-
-export function useGoogleLoginMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      code,
-      codeVerifier,
-      redirectUri,
-    }: {
-      code: string;
-      codeVerifier: string;
-      redirectUri: string;
-    }) => exchangeGoogleAuthCode(code, codeVerifier, redirectUri),
-    onSuccess: async (tokens) => {
-      const claims = tokens.idToken ? decodeIdTokenClaims(tokens.idToken) : null;
-
-      await Promise.all([
-        authStorage.saveTokens(tokens.accessToken, tokens.refreshToken ?? ''),
-        authStorage.saveUser({
-          userSlug: (claims?.email ?? '').split('@')[0],
-          email: claims?.email ?? '',
-          firstName: claims?.given_name ?? '',
-          lastName: claims?.family_name ?? '',
         }),
       ]);
       await syncCurrentUser(queryClient);
