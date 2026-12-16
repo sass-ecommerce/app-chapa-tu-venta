@@ -21,7 +21,7 @@ import { Label } from '@/shared/components/ui/label';
 import { Text } from '@/shared/components/ui/text';
 
 // 4. Utils & hooks
-import { useResetPasswordMutation, useLoginMutation, authStorage } from '@/features/auth';
+import { useResetPasswordMutation, useLoginMutation, getAuthErrorMessage } from '@/features/auth';
 
 export function ResetPasswordForm() {
   const { email = '' } = useLocalSearchParams<{ email?: string }>();
@@ -39,25 +39,27 @@ export function ResetPasswordForm() {
     },
     onSubmit: async ({ value }) => {
       if (!email) {
-        return { fields: { code: 'No se encontró el correo. Por favor, solicita el código nuevamente.' } };
+        return {
+          fields: { code: 'No se encontró el correo. Por favor, solicita el código nuevamente.' },
+        };
       }
 
       try {
-        await resetPasswordMutation.mutateAsync({ email, code: value.code, newPassword: value.password });
+        await resetPasswordMutation.mutateAsync({
+          email,
+          code: value.code,
+          newPassword: value.password,
+        });
         Alert.alert('Éxito', 'Tu contraseña ha sido restablecida correctamente');
 
         try {
-          const tokens = await loginMutation.mutateAsync({ email, password: value.password });
-          await authStorage.saveTokens(tokens.accessToken, tokens.refreshToken);
+          await loginMutation.mutateAsync({ email, password: value.password });
           router.replace('/(tabs)');
         } catch {
           router.replace('/(auth)/sign-in');
         }
       } catch (err) {
-        if (err instanceof Error) {
-          return { fields: { code: err.message } };
-        }
-        return { fields: { code: 'Error al restablecer la contraseña' } };
+        return { fields: { code: getAuthErrorMessage(err) } };
       }
     },
   });
@@ -148,8 +150,17 @@ export function ResetPasswordForm() {
                 <Button
                   className="w-full"
                   onPress={() => form.handleSubmit()}
-                  disabled={!canSubmit || isSubmitting || resetPasswordMutation.isPending || loginMutation.isPending}>
-                  <Text>{isSubmitting || resetPasswordMutation.isPending || loginMutation.isPending ? 'Restableciendo...' : 'Restablecer contraseña'}</Text>
+                  disabled={
+                    !canSubmit ||
+                    isSubmitting ||
+                    resetPasswordMutation.isPending ||
+                    loginMutation.isPending
+                  }>
+                  <Text>
+                    {isSubmitting || resetPasswordMutation.isPending || loginMutation.isPending
+                      ? 'Restableciendo...'
+                      : 'Restablecer contraseña'}
+                  </Text>
                 </Button>
               )}
             </form.Subscribe>

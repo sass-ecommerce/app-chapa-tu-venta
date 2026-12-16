@@ -23,7 +23,8 @@ import { Text } from '@/shared/components/ui/text';
 
 // 4. Utils & hooks
 import { useConfirmRegistrationMutation, useResendCodeMutation } from '@/features/auth/queries';
-import { logError } from '@/shared/utils/utils';
+import { getAuthErrorMessage } from '@/features/auth/utils/auth-errors';
+import { authLog } from '@/features/auth/utils/auth-logger';
 
 const RESEND_CODE_INTERVAL_SECONDS = 30;
 
@@ -37,6 +38,7 @@ export function VerifyEmailForm() {
   const resendMutation = useResendCodeMutation();
 
   const [errorDialogOpen, setErrorDialogOpen] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState('');
   const [resendErrorDialogOpen, setResendErrorDialogOpen] = React.useState(false);
 
   // Custom hooks
@@ -50,7 +52,8 @@ export function VerifyEmailForm() {
         await confirmMutation.mutateAsync({ email, code: value.code });
         router.replace('/(auth)/sign-in');
       } catch (err) {
-        logError('[VerifyEmail] Confirm failed:', err);
+        authLog.error('VerifyEmail: Confirm failed', err);
+        setErrorMessage(getAuthErrorMessage(err));
         setErrorDialogOpen(true);
       }
     },
@@ -67,7 +70,7 @@ export function VerifyEmailForm() {
       await resendMutation.mutateAsync(email);
       restartCountdown();
     } catch (err) {
-      logError('[VerifyEmail] Resend failed:', err);
+      authLog.error('VerifyEmail: Resend failed', err);
       setResendErrorDialogOpen(true);
     }
   }
@@ -149,7 +152,7 @@ export function VerifyEmailForm() {
         onOpenChange={setErrorDialogOpen}
         variant="error"
         title="Código inválido"
-        description="El código ingresado es inválido o ha expirado. Por favor, intenta de nuevo o solicita un nuevo código."
+        description={errorMessage}
         actionLabel="Reintentar"
         onAction={() => setErrorDialogOpen(false)}
       />

@@ -13,6 +13,8 @@ import { ShoppingBag } from 'lucide-react-native';
 
 import { Text } from '@/shared/components/ui/text';
 import { authStorage } from '@/features/auth/utils/storage';
+import { hasSession } from '@/features/auth/utils/session';
+import { authLog } from '@/features/auth/utils/auth-logger';
 
 const ANIMATION_DURATION = 2000; // 2 segundos
 
@@ -21,10 +23,18 @@ export default function AnimatedWelcomeScreen() {
   const [isLoading, setIsLoading] = React.useState(true);
 
   React.useEffect(() => {
-    authStorage.getAccessToken().then((token) => {
-      setIsAuthenticated(!!token);
+    (async () => {
+      authLog.info('Arranque: verificando sesión');
+      const authenticated = await hasSession();
+      if (!authenticated && (await authStorage.hasLegacyTokens())) {
+        // Sesión de la versión anterior: re-login único.
+        authLog.info('Arranque: tokens de la versión anterior encontrados, se limpian (re-login)');
+        await Promise.allSettled([authStorage.clearLegacyTokens(), authStorage.clearUser()]);
+      }
+      authLog.info(`Arranque: ${authenticated ? 'con sesión → (tabs)' : 'sin sesión → sign-in'}`);
+      setIsAuthenticated(authenticated);
       setIsLoading(false);
-    });
+    })();
   }, []);
 
   // Shared values para animaciones

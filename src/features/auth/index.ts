@@ -2,9 +2,10 @@
 export { authStorage } from './utils/storage';
 export { routeAfterLogin } from './utils/navigation';
 export { getShareableTenantDomain } from './utils/tenant';
+export { getAuthErrorMessage, getAuthErrorName } from './utils/auth-errors';
 
 // Types
-export type { RegisterPayload, LoginPayload, LoginResponse, MeResponse, User } from './types';
+export type { RegisterPayload, LoginPayload, MeResponse, User } from './types';
 
 // API
 export {
@@ -12,7 +13,10 @@ export {
   confirmRegistration,
   resendCode,
   loginUser,
-  refreshAccessToken,
+  logoutUser,
+  getAccessToken,
+  hasSession,
+  refreshSession,
   forgotPasswordRequest,
   resetPasswordRequest,
   getOnboardingStatus,
@@ -27,7 +31,6 @@ export {
   useUpdateProfileMutation,
   useRegisterMutation,
   useLoginMutation,
-  useGoogleLoginMutation,
   useConfirmRegistrationMutation,
   useResendCodeMutation,
   useForgotPasswordMutation,

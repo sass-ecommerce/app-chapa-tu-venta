@@ -5,7 +5,7 @@ import { type TextInput, TouchableOpacity, View } from 'react-native';
 // 2. Third-party libraries
 import { useForm } from '@tanstack/react-form';
 import { z } from 'zod';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { Eye, EyeOff } from 'lucide-react-native';
 
 // 3. UI components
@@ -23,10 +23,14 @@ import { Label } from '@/shared/components/ui/label';
 import { Separator } from '@/shared/components/ui/separator';
 import { Text } from '@/shared/components/ui/text';
 import { StatusDialog } from '@/shared/components/status-dialog';
+import { AuthLoadingOverlay } from '@/features/auth/components/auth-loading-overlay';
 
 // 4. Utils & hooks
 import { useGoogleSignIn, useLoginMutation, useOnboardingStatusMutation } from '@/features/auth';
 import { routeAfterLogin } from '@/features/auth/utils/navigation';
+import { getAuthErrorMessage, getAuthErrorName } from '@/features/auth/utils/auth-errors';
+import { resendCode } from '@/features/auth/api';
+import { authLog } from '@/features/auth/utils/auth-logger';
 
 export function SignInForm() {
   const loginMutation = useLoginMutation();
@@ -34,11 +38,14 @@ export function SignInForm() {
   const {
     promptAsync: promptGoogleSignIn,
     isLoading: isGoogleLoading,
+    isCompleting: isGoogleCompleting,
+    progressMessage: googleProgressMessage,
     error: googleError,
     clearError: clearGoogleError,
   } = useGoogleSignIn();
 
   const [errorDialog, setErrorDialog] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState('');
   const [showPassword, setShowPassword] = React.useState(false);
 
   // Refs for keyboard navigation
@@ -52,14 +59,36 @@ export function SignInForm() {
     },
     onSubmit: async ({ value }) => {
       try {
-        await loginMutation.mutateAsync({
+        const result = await loginMutation.mutateAsync({
           email: value.email,
           password: value.password,
         });
 
+        if (result.signInStep === 'CONFIRM_SIGN_UP') {
+          authLog.info('SignIn: cuenta sin confirmar → reenviando código y yendo a verify-email');
+          await resendCode(value.email);
+          router.push({
+            pathname: '/(auth)/sign-up/verify-email',
+            params: { email: value.email },
+          });
+          return;
+        }
+
+        if (result.signInStep !== 'DONE') {
+          authLog.warn(`SignIn: paso no soportado por la app: ${result.signInStep}`);
+        }
+
+        authLog.info('SignIn: consultando onboarding');
         const onboarding = await onboardingStatusMutation.mutateAsync();
+        authLog.info('SignIn: onboarding', { tiendaCreada: onboarding.createTenant.completed });
         await routeAfterLogin(onboarding);
-      } catch {
+      } catch (err) {
+        authLog.error('SignIn: el flujo falló', err);
+        setErrorMessage(
+          getAuthErrorName(err) === 'NotAuthorizedException'
+            ? 'Credenciales incorrectas. Verifica tu correo y contraseña e inténtalo de nuevo.'
+            : getAuthErrorMessage(err)
+        );
         setErrorDialog(true);
       }
     },
@@ -73,12 +102,13 @@ export function SignInForm() {
   // Render
   return (
     <View className="gap-6">
+      <AuthLoadingOverlay visible={isGoogleCompleting} message={googleProgressMessage} />
       <StatusDialog
         open={errorDialog}
         onOpenChange={setErrorDialog}
         variant="error"
         title="Error al iniciar sesión"
-        description="Credenciales incorrectas. Verifica tu correo y contraseña e inténtalo de nuevo."
+        description={errorMessage}
         actionLabel="Intentar de nuevo"
         onAction={() => setErrorDialog(false)}
       />

@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
+import { authLog } from '../utils/auth-logger';
 import { authStorage } from '../utils/storage';
-import { decodeIdTokenClaims, exchangeGoogleAuthCode } from '../utils/cognito';
 
 import {
   registerUser,
@@ -43,12 +43,16 @@ async function fetchAndStoreUser(): Promise<User | null> {
     const user = toUser(await getMe());
     await authStorage.saveUser(user);
     return user;
-  } catch {
+  } catch (error) {
+    const status = (error as { response?: { status?: number } }).response?.status;
+    authLog.warn(
+      `/users/me falló (status ${status ?? 'sin respuesta'}); se usa el usuario guardado`
+    );
     return authStorage.getUser();
   }
 }
 
-async function syncCurrentUser(queryClient: QueryClient): Promise<void> {
+export async function syncCurrentUser(queryClient: QueryClient): Promise<void> {
   const user = await fetchAndStoreUser();
   queryClient.setQueryData(authKeys.me, user);
 }
@@ -90,45 +94,14 @@ export function useLoginMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: LoginPayload) => loginUser(data),
-    onSuccess: async (tokens, variables) => {
-      await Promise.all([
-        authStorage.saveTokens(tokens.accessToken, tokens.refreshToken),
-        authStorage.saveUser({
-          userSlug: variables.email.split('@')[0],
-          email: variables.email,
-          firstName: '',
-          lastName: '',
-        }),
-      ]);
-      await syncCurrentUser(queryClient);
-    },
-  });
-}
-
-export function useGoogleLoginMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      code,
-      codeVerifier,
-      redirectUri,
-    }: {
-      code: string;
-      codeVerifier: string;
-      redirectUri: string;
-    }) => exchangeGoogleAuthCode(code, codeVerifier, redirectUri),
-    onSuccess: async (tokens) => {
-      const claims = tokens.idToken ? decodeIdTokenClaims(tokens.idToken) : null;
-
-      await Promise.all([
-        authStorage.saveTokens(tokens.accessToken, tokens.refreshToken ?? ''),
-        authStorage.saveUser({
-          userSlug: (claims?.email ?? '').split('@')[0],
-          email: claims?.email ?? '',
-          firstName: claims?.given_name ?? '',
-          lastName: claims?.family_name ?? '',
-        }),
-      ]);
+    onSuccess: async (result, variables) => {
+      if (result.signInStep !== 'DONE') return;
+      await authStorage.saveUser({
+        userSlug: variables.email.split('@')[0],
+        email: variables.email,
+        firstName: '',
+        lastName: '',
+      });
       await syncCurrentUser(queryClient);
     },
   });
@@ -166,20 +139,14 @@ export function useOnboardingStatusMutation() {
   });
 }
 
+/**
+ * Lleva a la pantalla /sign-out, que muestra la carga, cierra la sesión
+ * (logoutUser), limpia la caché y termina en el login.
+ */
 export function useLogoutMutation() {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      await Promise.allSettled([
-        authStorage.clearUser(),
-        authStorage.clearTokens(),
-        authStorage.clearTenantId(),
-        authStorage.clearTenantDomain(),
-      ]);
-    },
-    onSuccess: () => {
-      queryClient.removeQueries({ queryKey: authKeys.me });
-      router.replace('/(auth)/sign-in');
+      router.replace('/sign-out');
     },
   });
 }

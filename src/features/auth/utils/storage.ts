@@ -21,26 +21,16 @@ export const authStorage = {
     await SecureStore.deleteItemAsync(USER_DATA_KEY);
   },
 
-  async saveTokens(accessToken: string, refreshToken: string): Promise<void> {
-    await Promise.all([
-      SecureStore.setItemAsync(ACCESS_TOKEN_KEY, accessToken),
-      SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken),
-    ]);
-  },
-
-  async getAccessToken(): Promise<string | null> {
-    return SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
-  },
-
-  async getRefreshToken(): Promise<string | null> {
-    return SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
-  },
-
-  async clearTokens(): Promise<void> {
+  // Migración: borra los tokens guardados por la versión anterior (pre-Amplify).
+  async clearLegacyTokens(): Promise<void> {
     await Promise.allSettled([
       SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY),
       SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
     ]);
+  },
+
+  async hasLegacyTokens(): Promise<boolean> {
+    return !!(await SecureStore.getItemAsync(ACCESS_TOKEN_KEY));
   },
 
   async saveTenantId(tenantId: string): Promise<void> {

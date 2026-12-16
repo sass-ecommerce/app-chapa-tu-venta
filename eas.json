@@ -15,6 +15,7 @@
         "EXPO_PUBLIC_ENVIRONMENT": "development",
         "EXPO_PUBLIC_STORE_WEB_DOMAIN": "dev.chapatuventa.shop",
         "EXPO_PUBLIC_COGNITO_DOMAIN": "https://ctv-dev.auth.us-east-1.amazoncognito.com",
+        "EXPO_PUBLIC_COGNITO_USER_POOL_ID": "us-east-1_FLmRKMYwR",
         "EXPO_PUBLIC_COGNITO_CLIENT_ID": "67a47cceler9jn6lasg0t8roug"
       }
     },
@@ -28,6 +29,7 @@
         "EXPO_PUBLIC_ENVIRONMENT": "development",
         "EXPO_PUBLIC_STORE_WEB_DOMAIN": "dev.chapatuventa.shop",
         "EXPO_PUBLIC_COGNITO_DOMAIN": "https://ctv-dev.auth.us-east-1.amazoncognito.com",
+        "EXPO_PUBLIC_COGNITO_USER_POOL_ID": "us-east-1_FLmRKMYwR",
         "EXPO_PUBLIC_COGNITO_CLIENT_ID": "67a47cceler9jn6lasg0t8roug"
       }
     },
@@ -41,6 +43,7 @@
         "EXPO_PUBLIC_ENVIRONMENT": "production",
         "EXPO_PUBLIC_STORE_WEB_DOMAIN": "dev.chapatuventa.shop",
         "EXPO_PUBLIC_COGNITO_DOMAIN": "https://ctv-dev.auth.us-east-1.amazoncognito.com",
+        "EXPO_PUBLIC_COGNITO_USER_POOL_ID": "us-east-1_FLmRKMYwR",
         "EXPO_PUBLIC_COGNITO_CLIENT_ID": "67a47cceler9jn6lasg0t8roug"
       }
     }
