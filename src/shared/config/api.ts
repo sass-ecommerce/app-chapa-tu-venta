@@ -1,6 +1,8 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { router } from 'expo-router';
+import { signOut } from 'aws-amplify/auth';
 import { authStorage } from '@/features/auth/utils/storage';
+import { getAccessToken, refreshSession } from '@/features/auth/utils/session';
 import { useNetworkLogStore } from '@/shared/utils/network-log-store';
 
 export const API_CONFIG = {
@@ -20,10 +22,10 @@ type TrackedRequestConfig = InternalAxiosRequestConfig & {
 };
 
 // ─── Request interceptor ─────────────────────────────────────────────────────
-// Inyecta el access token en cada petición saliente.
+// Inyecta el access token en cada petición saliente (Amplify lo refresca si expiró).
 
 apiClient.interceptors.request.use(async (config: TrackedRequestConfig) => {
-  const token = await authStorage.getAccessToken();
+  const token = await getAccessToken().catch(() => null);
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
     console.log(`[API] ➡️  ${config.method?.toUpperCase()} ${config.url}`);
@@ -50,32 +52,20 @@ apiClient.interceptors.request.use(async (config: TrackedRequestConfig) => {
 
 // ─── Response interceptor ────────────────────────────────────────────────────
 //
-// Regla 1 — 401: intenta refrescar el access token. Si el refresh falla por
-//           cualquier motivo, cierra la sesión y redirige al login.
+// Regla 1 — 401: un solo reintento tras refrescar la sesión con Amplify. Si el
+//           refresh falla, cierra la sesión y redirige al login.
 //
 // Regla 2 — Otros errores (4xx, 5xx, red): los deja pasar sin intervenir para
 //           que el catch de cada mutation/query los maneje según su contexto.
 
-type FailedRequest = {
-  resolve: (token: string) => void;
-  reject: (error: unknown) => void;
-};
-
-let isRefreshing = false;
-let failedQueue: FailedRequest[] = [];
-
-const processQueue = (error: unknown, token: string | null) => {
-  failedQueue.forEach(({ resolve, reject }) => {
-    if (error) reject(error);
-    else resolve(token!);
-  });
-  failedQueue = [];
-};
-
 const clearSessionAndRedirect = async () => {
   console.log('[API] 🔒 Sesión cerrada — redirigiendo a sign-in');
-  await authStorage.clearTokens();
-  await authStorage.clearUser();
+  await signOut().catch(() => undefined);
+  await Promise.allSettled([
+    authStorage.clearUser(),
+    authStorage.clearTenantId(),
+    authStorage.clearTenantDomain(),
+  ]);
   router.replace('/(auth)/sign-in');
 };
 
@@ -113,72 +103,25 @@ apiClient.interceptors.response.use(
     }
 
     // ── Regla 2: cualquier error que no sea 401 (o sin config) pasa directo ──
-    // /auth/logout queda excluido: no tiene sentido refrescar la sesión para
-    // poder cerrarla, y logoutUser() ya limpia el storage local pase lo que pase.
-    if (
-      !originalRequest ||
-      status !== 401 ||
-      originalRequest._retry ||
-      originalRequest.url === '/auth/logout'
-    ) {
+    if (!originalRequest || status !== 401 || originalRequest._retry) {
       console.warn(`[API] ❌ ${status ?? 'SIN_RESPUESTA'} ${url} — propagando error al caller`);
       console.error(`[API] Detalles del error:`, error.response?.data ?? error.message ?? error);
       return Promise.reject(error);
     }
 
-    console.log(`[API] 🔑 401 en ${url} — iniciando refresh del access token`);
-
-    // Cola de peticiones concurrentes que llegaron mientras el refresh está activo
-    if (isRefreshing) {
-      console.log('[API] ⏳ Refresh en curso — petición encolada');
-      return new Promise<string>((resolve, reject) => {
-        failedQueue.push({ resolve, reject });
-      })
-        .then((token) => {
-          console.log(`[API] ♻️  Reintentando ${url} con nuevo token (desde cola)`);
-          originalRequest.headers.Authorization = `Bearer ${token}`;
-          return apiClient(originalRequest);
-        })
-        .catch((err) => Promise.reject(err));
-    }
-
+    console.log(`[API] 🔑 401 en ${url} — refrescando sesión`);
     originalRequest._retry = true;
-    isRefreshing = true;
 
     try {
-      const refreshToken = await authStorage.getRefreshToken();
-
-      if (!refreshToken) {
-        throw new Error('No hay refresh token almacenado');
-      }
-
-      console.log('[API] 📡 Llamando a /auth/refresh...');
-
-      // Raw axios para no disparar este mismo interceptor
-      const { data } = await axios.post<{
-        data: { accessToken: string; refreshToken: string };
-      }>(`${API_CONFIG.baseUrl}/auth/refresh-token`, { refreshToken });
-
-      const newAccessToken = data.data.accessToken;
-      const newRefreshToken = data.data.refreshToken;
-
-      console.log('[API] ✅ Refresh exitoso — guardando nuevos tokens');
-
-      await authStorage.saveTokens(newAccessToken, newRefreshToken);
-      apiClient.defaults.headers.common.Authorization = `Bearer ${newAccessToken}`;
-      originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-
-      processQueue(null, newAccessToken);
-
-      console.log(`[API] ♻️  Reintentando ${url} con nuevo access token`);
+      await refreshSession();
+      const token = await getAccessToken();
+      if (!token) throw new Error('Sin access token tras el refresh');
+      originalRequest.headers.Authorization = `Bearer ${token}`;
       return apiClient(originalRequest);
     } catch (refreshError) {
       console.error('[API] 🚨 Refresh falló — cerrando sesión', refreshError);
-      processQueue(refreshError, null);
       await clearSessionAndRedirect();
       return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
     }
   }
 );

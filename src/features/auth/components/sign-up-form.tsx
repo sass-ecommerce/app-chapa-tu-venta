@@ -25,7 +25,8 @@ import {
 
 // 4. Utils & hooks
 import { useRegisterMutation } from '@/features/auth/queries';
-import { logError } from '@/shared/utils/utils';
+import { getAuthErrorMessage } from '@/features/auth/utils/auth-errors';
+import { authLog } from '@/features/auth/utils/auth-logger';
 
 export function SignUpForm() {
   const registerMutation = useRegisterMutation();
@@ -33,6 +34,7 @@ export function SignUpForm() {
   const [showPassword, setShowPassword] = React.useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
   const [errorDialogOpen, setErrorDialogOpen] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState('');
 
   // Refs for keyboard navigation
   const lastNameInputRef = React.useRef<TextInput>(null);
@@ -62,7 +64,8 @@ export function SignUpForm() {
           params: { email: value.email },
         });
       } catch (err) {
-        logError('[SignUp] Registration failed:', err);
+        authLog.error('SignUp: Registration failed', err);
+        setErrorMessage(getAuthErrorMessage(err));
         setErrorDialogOpen(true);
       }
     },
@@ -350,7 +353,7 @@ export function SignUpForm() {
         onOpenChange={setErrorDialogOpen}
         variant="error"
         title="No pudimos crear tu cuenta"
-        description="Ocurrió un problema al registrar tu cuenta. Puedes intentarlo nuevamente o continuar más tarde."
+        description={errorMessage}
         actionLabel="Reintentar ahora"
         onAction={() => setErrorDialogOpen(false)}
       />

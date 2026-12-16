@@ -21,7 +21,7 @@ import {
 } from '@/shared/components/ui/card';
 
 // 4. Utils & hooks
-import { useForgotPasswordMutation } from '@/features/auth';
+import { getAuthErrorMessage, useForgotPasswordMutation } from '@/features/auth';
 
 export function ForgotPasswordForm() {
   const { email: emailParam = '' } = useLocalSearchParams<{ email?: string }>();
@@ -37,10 +37,7 @@ export function ForgotPasswordForm() {
         await forgotPasswordMutation.mutateAsync(value.email);
         router.push(`/(auth)/reset-password?email=${value.email}`);
       } catch (err) {
-        if (err instanceof Error) {
-          return { fields: { email: err.message } };
-        }
-        return { fields: { email: 'Error al enviar el código de recuperación' } };
+        return { fields: { email: getAuthErrorMessage(err) } };
       }
     },
   });
@@ -99,7 +96,11 @@ export function ForgotPasswordForm() {
                   className="w-full"
                   onPress={form.handleSubmit}
                   disabled={!canSubmit || isSubmitting || forgotPasswordMutation.isPending}>
-                  <Text>{isSubmitting || forgotPasswordMutation.isPending ? 'Enviando...' : 'Restablecer contraseña'}</Text>
+                  <Text>
+                    {isSubmitting || forgotPasswordMutation.isPending
+                      ? 'Enviando...'
+                      : 'Restablecer contraseña'}
+                  </Text>
                 </Button>
               )}
             </form.Subscribe>

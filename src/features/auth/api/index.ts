@@ -1,35 +1,76 @@
+import {
+  confirmResetPassword,
+  confirmSignUp,
+  resendSignUpCode,
+  resetPassword,
+  signIn,
+  signOut,
+  signUp,
+} from 'aws-amplify/auth';
+
 import { apiClient } from '@/shared/config/api';
 import type { ApiResponse } from '@/src/shared/interfaces/api-response';
-import type {
-  LoginPayload,
-  LoginResponse,
-  MeResponse,
-  RefreshTokenResponse,
-  RegisterPayload,
-  UpdateProfilePayload,
-} from '../types';
+import type { LoginPayload, MeResponse, RegisterPayload, UpdateProfilePayload } from '../types';
+import { authLog, maskEmail, traced } from '../utils/auth-logger';
+import { hasSession } from '../utils/session';
 import { authStorage } from '../utils/storage';
 
-export async function registerUser(data: RegisterPayload): Promise<{ userSub: string }> {
-  const { data: result } = await apiClient.post<ApiResponse<{ userSub: string }>>(
-    '/auth/register',
-    data
+export async function registerUser(
+  data: RegisterPayload
+): Promise<{ userSub: string | undefined }> {
+  const { userId, nextStep } = await traced(
+    'signUp',
+    () =>
+      signUp({
+        username: data.email,
+        password: data.password,
+        options: {
+          userAttributes: {
+            email: data.email,
+            given_name: data.firstName,
+            family_name: data.lastName,
+            name: `${data.firstName} ${data.lastName}`,
+          },
+        },
+      }),
+    { email: maskEmail(data.email) }
   );
-  return result.data;
+  authLog.info('signUp nextStep', { signUpStep: nextStep.signUpStep, userId });
+  return { userSub: userId };
 }
 
 export async function confirmRegistration(email: string, code: string): Promise<void> {
-  await apiClient.post<ApiResponse>('/auth/confirm-registration', { email, code });
+  const { nextStep } = await traced(
+    'confirmSignUp',
+    () => confirmSignUp({ username: email, confirmationCode: code }),
+    { email: maskEmail(email) }
+  );
+  authLog.info('confirmSignUp nextStep', { signUpStep: nextStep.signUpStep });
 }
 
 export async function resendCode(email: string): Promise<void> {
-  return apiClient.post('/auth/resend-code', { email });
+  await traced('resendSignUpCode', () => resendSignUpCode({ username: email }), {
+    email: maskEmail(email),
+  });
 }
 
-export async function loginUser(data: LoginPayload): Promise<LoginResponse> {
-  const { data: result } = await apiClient.post<ApiResponse<LoginResponse>>('/auth/login', data);
-  return result.data;
+// signIn lanza UserAlreadyAuthenticatedException si ya hay sesión.
+export async function loginUser(data: LoginPayload): Promise<{ signInStep: string }> {
+  // Solo si quedó una sesión previa (signOut con una sesión de Google abre el navegador).
+  if (await hasSession()) {
+    authLog.info('Hay una sesión previa: se cierra antes del login');
+    await signOut().catch((error) => authLog.warn('signOut previo al login falló', error));
+  }
+  const { isSignedIn, nextStep } = await traced(
+    'signIn',
+    () => signIn({ username: data.email, password: data.password }),
+    { email: maskEmail(data.email) }
+  );
+  authLog.info('signIn nextStep', { isSignedIn, signInStep: nextStep.signInStep });
+  return { signInStep: nextStep.signInStep };
 }
+
+export { getAccessToken, hasSession, refreshSession } from '../utils/session';
 
 export async function getMe(): Promise<MeResponse> {
   const { data: result } = await apiClient.get<ApiResponse<MeResponse>>('/users/me');
@@ -43,10 +84,12 @@ export async function updateMe(data: UpdateProfilePayload): Promise<MeResponse> 
 
 export async function logoutUser(): Promise<void> {
   try {
-    await apiClient.post<ApiResponse>('/auth/logout');
+    await traced('signOut (global)', () => signOut({ global: true }));
+  } catch {
+    authLog.warn('signOut global falló; se cierra solo la sesión local');
+    await signOut().catch((error) => authLog.error('signOut local falló', error));
   } finally {
     await Promise.allSettled([
-      authStorage.clearTokens(),
       authStorage.clearUser(),
       authStorage.clearTenantId(),
       authStorage.clearTenantDomain(),
@@ -54,16 +97,11 @@ export async function logoutUser(): Promise<void> {
   }
 }
 
-export async function refreshAccessToken(refreshToken: string): Promise<RefreshTokenResponse> {
-  const { data: result } = await apiClient.post<ApiResponse<RefreshTokenResponse>>(
-    '/auth/refresh-token',
-    { refreshToken }
-  );
-  return result.data;
-}
-
 export async function forgotPasswordRequest(email: string): Promise<void> {
-  await apiClient.post<ApiResponse>('/auth/forgot-password', { email });
+  const { nextStep } = await traced('resetPassword', () => resetPassword({ username: email }), {
+    email: maskEmail(email),
+  });
+  authLog.info('resetPassword nextStep', { resetPasswordStep: nextStep.resetPasswordStep });
 }
 
 export async function resetPasswordRequest(
@@ -71,7 +109,11 @@ export async function resetPasswordRequest(
   code: string,
   newPassword: string
 ): Promise<void> {
-  await apiClient.post<ApiResponse>('/auth/reset-password', { email, code, newPassword });
+  await traced(
+    'confirmResetPassword',
+    () => confirmResetPassword({ username: email, confirmationCode: code, newPassword }),
+    { email: maskEmail(email) }
+  );
 }
 
 export interface Tenant {
@@ -89,8 +131,7 @@ export interface OnboardingStatus {
 }
 
 export async function getOnboardingStatus(): Promise<OnboardingStatus> {
-  const { data: result } = await apiClient.get<ApiResponse<OnboardingStatus>>(
-    '/tenants/onboarding'
-  );
+  const { data: result } =
+    await apiClient.get<ApiResponse<OnboardingStatus>>('/tenants/onboarding');
   return result.data;
 }

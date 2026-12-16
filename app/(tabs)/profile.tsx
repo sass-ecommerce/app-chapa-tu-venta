@@ -251,7 +251,6 @@ export default function PerfilScreen() {
                 <Text className="font-medium">{user?.firstName || 'No disponible'}</Text>
               </View>
             </View>
-
           </CardContent>
         </AnimatedCard>
 
