@@ -23,6 +23,7 @@ import { Label } from '@/shared/components/ui/label';
 import { Separator } from '@/shared/components/ui/separator';
 import { Text } from '@/shared/components/ui/text';
 import { StatusDialog } from '@/shared/components/status-dialog';
+import { AuthLoadingOverlay } from '@/features/auth/components/auth-loading-overlay';
 
 // 4. Utils & hooks
 import { useGoogleSignIn, useLoginMutation, useOnboardingStatusMutation } from '@/features/auth';
@@ -37,6 +38,8 @@ export function SignInForm() {
   const {
     promptAsync: promptGoogleSignIn,
     isLoading: isGoogleLoading,
+    isCompleting: isGoogleCompleting,
+    progressMessage: googleProgressMessage,
     error: googleError,
     clearError: clearGoogleError,
   } = useGoogleSignIn();
@@ -99,6 +102,7 @@ export function SignInForm() {
   // Render
   return (
     <View className="gap-6">
+      <AuthLoadingOverlay visible={isGoogleCompleting} message={googleProgressMessage} />
       <StatusDialog
         open={errorDialog}
         onOpenChange={setErrorDialog}
