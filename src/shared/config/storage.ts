@@ -1,4 +1,8 @@
-import { apiClient } from './api';
+import { API_CONFIG, apiClient } from './api';
+
+// URLs firmadas de subida: Lambda http-storage (lambda-storage-v1). Sin la
+// variable se usa el backend Nest, que expone el mismo endpoint y contrato.
+const STORAGE_API_URL = process.env.EXPO_PUBLIC_STORAGE_API_URL || API_CONFIG.baseUrl;
 
 export interface PresignedUploadResult {
   uploadUrl: string;
@@ -16,7 +20,7 @@ export async function getPresignedUploadUrl(params: {
     code: number;
     message: string;
     data: PresignedUploadResult;
-  }>('/storage/presigned-upload', params);
+  }>('/storage/presigned-upload', params, { baseURL: STORAGE_API_URL });
   return data.data;
 }
 

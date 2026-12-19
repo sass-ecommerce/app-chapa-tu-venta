@@ -12,6 +12,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://backend-chapa-tu-venta-development.up.railway.app/api",
+        "EXPO_PUBLIC_STORAGE_API_URL": "https://qt01q70b4e.execute-api.us-east-1.amazonaws.com/dev",
+        "EXPO_PUBLIC_CATEGORIES_API_URL": "https://up1y5dl2te.execute-api.us-east-1.amazonaws.com/dev",
         "EXPO_PUBLIC_ENVIRONMENT": "development",
         "EXPO_PUBLIC_STORE_WEB_DOMAIN": "dev.chapatuventa.shop",
         "EXPO_PUBLIC_COGNITO_DOMAIN": "https://ctv-dev.auth.us-east-1.amazoncognito.com",
@@ -26,6 +28,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://backend-chapa-tu-venta-development.up.railway.app/api",
+        "EXPO_PUBLIC_STORAGE_API_URL": "https://qt01q70b4e.execute-api.us-east-1.amazonaws.com/dev",
+        "EXPO_PUBLIC_CATEGORIES_API_URL": "https://up1y5dl2te.execute-api.us-east-1.amazonaws.com/dev",
         "EXPO_PUBLIC_ENVIRONMENT": "development",
         "EXPO_PUBLIC_STORE_WEB_DOMAIN": "dev.chapatuventa.shop",
         "EXPO_PUBLIC_COGNITO_DOMAIN": "https://ctv-dev.auth.us-east-1.amazoncognito.com",
@@ -40,6 +44,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://backend-chapa-tu-venta-development.up.railway.app/api",
+        "EXPO_PUBLIC_STORAGE_API_URL": "https://qt01q70b4e.execute-api.us-east-1.amazonaws.com/dev",
+        "EXPO_PUBLIC_CATEGORIES_API_URL": "https://up1y5dl2te.execute-api.us-east-1.amazonaws.com/dev",
         "EXPO_PUBLIC_ENVIRONMENT": "production",
         "EXPO_PUBLIC_STORE_WEB_DOMAIN": "dev.chapatuventa.shop",
         "EXPO_PUBLIC_COGNITO_DOMAIN": "https://ctv-dev.auth.us-east-1.amazoncognito.com",

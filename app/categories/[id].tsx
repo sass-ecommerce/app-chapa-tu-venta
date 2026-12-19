@@ -51,7 +51,7 @@ export default function CategoryDetailScreen() {
   const handleSave = (data: CreateCategoryData) => {
     if (editingCategory) {
       updateMutation.mutate(
-        { slug: editingCategory.slug, data: { name: data.name } },
+        { id: editingCategory.id, data: { name: data.name } },
         { onSuccess: () => setFormVisible(false) }
       );
     } else {
