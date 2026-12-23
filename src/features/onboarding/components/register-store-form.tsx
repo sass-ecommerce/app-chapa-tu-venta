@@ -15,8 +15,26 @@ import {
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { Text } from '@/shared/components/ui/text';
-import { useLogoutMutation } from '@/features/auth';
+import { authStorage, refreshSession, useLogoutMutation } from '@/features/auth';
+import { getMyTenant } from '@/features/stores';
+import { getApiErrorCode, logError } from '@/shared/utils/utils';
 import { useCreateTenantMutation } from '../queries';
+
+// Códigos de negocio de POST /tenants (lambda-tenants-v1, iguales a Nest).
+const DOMAIN_ALREADY_EXISTS = 15;
+const USER_ALREADY_HAS_TENANT = 21;
+
+/**
+ * El usuario ya tenía tienda (por ejemplo, la creó en otro dispositivo o un
+ * reintento llegó dos veces): se toma esa tienda y se entra a la app.
+ */
+async function continueWithExistingTenant() {
+  await refreshSession();
+  const tenant = await getMyTenant();
+  await authStorage.saveTenantId(tenant.id);
+  await authStorage.saveTenantDomain(tenant.domain);
+  router.replace('/(tabs)');
+}
 
 function toSlug(text: string) {
   return text
@@ -48,10 +66,24 @@ export function RegisterStoreForm() {
         });
         router.replace('/(tabs)');
       } catch (error) {
+        logError('[RegisterStoreForm] createTenant', error);
+        const code = getApiErrorCode(error);
+
+        if (code === USER_ALREADY_HAS_TENANT) {
+          try {
+            await continueWithExistingTenant();
+            return;
+          } catch (recoverError) {
+            logError('[RegisterStoreForm] continueWithExistingTenant', recoverError);
+          }
+        }
+
         isCreatingRef.current = false;
-        Alert.alert('Error', 'No se pudo crear la tienda. Por favor, intenta de nuevo.', [
-          { text: 'OK' },
-        ]);
+        const message =
+          code === DOMAIN_ALREADY_EXISTS
+            ? 'Ese dominio ya está en uso. Elige otro.'
+            : 'No se pudo crear la tienda. Por favor, intenta de nuevo.';
+        Alert.alert('Error', message, [{ text: 'OK' }]);
       }
     },
   });

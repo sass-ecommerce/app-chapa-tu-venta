@@ -1,4 +1,4 @@
-import { apiClient } from '@/shared/config/api';
+import { apiClient, TENANTS_API } from '@/shared/config/api';
 import type { ApiResponse } from '@/src/shared/interfaces/api-response';
 
 export interface CreateTenantPayload {
@@ -14,7 +14,8 @@ export interface CreateTenantResponse {
 export async function createTenant(data: CreateTenantPayload): Promise<CreateTenantResponse> {
   const { data: result } = await apiClient.post<ApiResponse<CreateTenantResponse>>(
     '/tenants',
-    data
+    data,
+    TENANTS_API
   );
   return result.data;
 }
