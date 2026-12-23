@@ -9,6 +9,14 @@ export const API_CONFIG = {
   baseUrl: process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001/api',
 };
 
+// APIs serverless con el mismo contrato que Nest. Sin la variable se usa Nest.
+// users: lambda-users-v1 (output api_users_base_url).
+// tenants: lambda-tenants-v1 (output api_tenants_base_url, con authorizer).
+export const USERS_API = { baseURL: process.env.EXPO_PUBLIC_USERS_API_URL || API_CONFIG.baseUrl };
+export const TENANTS_API = {
+  baseURL: process.env.EXPO_PUBLIC_TENANTS_API_URL || API_CONFIG.baseUrl,
+};
+
 const isDevelopment = process.env.EXPO_PUBLIC_ENVIRONMENT === 'development';
 
 export const apiClient = axios.create({

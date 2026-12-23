@@ -8,7 +8,7 @@ import {
   signUp,
 } from 'aws-amplify/auth';
 
-import { apiClient } from '@/shared/config/api';
+import { apiClient, TENANTS_API, USERS_API } from '@/shared/config/api';
 import type { ApiResponse } from '@/src/shared/interfaces/api-response';
 import type { LoginPayload, MeResponse, RegisterPayload, UpdateProfilePayload } from '../types';
 import { authLog, maskEmail, traced } from '../utils/auth-logger';
@@ -73,12 +73,16 @@ export async function loginUser(data: LoginPayload): Promise<{ signInStep: strin
 export { getAccessToken, hasSession, refreshSession } from '../utils/session';
 
 export async function getMe(): Promise<MeResponse> {
-  const { data: result } = await apiClient.get<ApiResponse<MeResponse>>('/users/me');
+  const { data: result } = await apiClient.get<ApiResponse<MeResponse>>('/users/me', USERS_API);
   return result.data;
 }
 
 export async function updateMe(data: UpdateProfilePayload): Promise<MeResponse> {
-  const { data: result } = await apiClient.patch<ApiResponse<MeResponse>>('/users/me', data);
+  const { data: result } = await apiClient.patch<ApiResponse<MeResponse>>(
+    '/users/me',
+    data,
+    USERS_API
+  );
   return result.data;
 }
 
@@ -131,7 +135,9 @@ export interface OnboardingStatus {
 }
 
 export async function getOnboardingStatus(): Promise<OnboardingStatus> {
-  const { data: result } =
-    await apiClient.get<ApiResponse<OnboardingStatus>>('/tenants/onboarding');
+  const { data: result } = await apiClient.get<ApiResponse<OnboardingStatus>>(
+    '/tenants/onboarding',
+    TENANTS_API
+  );
   return result.data;
 }
