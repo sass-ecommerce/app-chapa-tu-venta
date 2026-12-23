@@ -1,4 +1,4 @@
-import { apiClient } from '@/shared/config/api';
+import { apiClient, PRODUCTS_API } from '@/shared/config/api';
 import type {
   Product,
   ApiProductResponse,
@@ -25,7 +25,7 @@ export async function getProductsPage(
       code: number;
       message: string;
       data: { products: ApiProductResponse[]; meta: ProductsMeta };
-    }>('/products', { params: { page } });
+    }>('/products', { ...PRODUCTS_API, params: { page } });
     return {
       products: data.data.products.map(normalizeProduct),
       meta: data.data.meta,
@@ -42,7 +42,7 @@ export async function getProduct(id: string): Promise<Product> {
       code: number;
       message: string;
       data: ApiProductResponse;
-    }>(`/products/${id}`);
+    }>(`/products/${id}`, PRODUCTS_API);
     return normalizeProduct(data.data);
   } catch (error) {
     console.error('❌ [getProduct] Error:', error instanceof Error ? error.message : error);
@@ -54,7 +54,8 @@ export async function createProduct(payload: CreateProductData): Promise<{ id: s
   try {
     const { data } = await apiClient.post<{ code: number; message: string; data: { id: string } }>(
       '/products',
-      payload
+      payload,
+      PRODUCTS_API
     );
     return data.data;
   } catch (error) {
@@ -66,7 +67,7 @@ export async function createProduct(payload: CreateProductData): Promise<{ id: s
 
 export async function updateProduct(id: string, payload: UpdateProductData): Promise<void> {
   try {
-    await apiClient.patch(`/products/${id}`, payload);
+    await apiClient.patch(`/products/${id}`, payload, PRODUCTS_API);
   } catch (error) {
     console.log('Payload:', payload);
     console.error('❌ [updateProduct] Error:', error instanceof Error ? error.message : error);
@@ -76,7 +77,7 @@ export async function updateProduct(id: string, payload: UpdateProductData): Pro
 
 export async function deleteProduct(id: string): Promise<void> {
   try {
-    await apiClient.delete(`/products/${id}`);
+    await apiClient.delete(`/products/${id}`, PRODUCTS_API);
   } catch (error) {
     console.error('❌ [deleteProduct] Error:', error instanceof Error ? error.message : error);
     throw error;
