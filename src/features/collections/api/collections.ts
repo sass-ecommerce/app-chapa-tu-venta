@@ -1,4 +1,4 @@
-import { apiClient, COLLECTIONS_API } from '@/shared/config/api';
+import { apiClient } from '@/shared/config/api';
 import type { Product, ApiProductResponse, ProductsMeta } from '@/features/products/types';
 import type {
   ApiCollectionResponse,
@@ -31,10 +31,7 @@ function normalizeProduct(item: ApiProductResponse): Product {
 
 export async function getCollections(): Promise<Collection[]> {
   try {
-    const { data } = await apiClient.get<ApiResponse<ApiCollectionResponse[]>>(
-      '/collections',
-      COLLECTIONS_API
-    );
+    const { data } = await apiClient.get<ApiResponse<ApiCollectionResponse[]>>('/collections');
     return data.data.map(normalizeCollection);
   } catch (error) {
     console.error('❌ [getCollections] Error:', error instanceof Error ? error.message : error);
@@ -44,10 +41,7 @@ export async function getCollections(): Promise<Collection[]> {
 
 export async function getCollection(id: string): Promise<Collection> {
   try {
-    const { data } = await apiClient.get<ApiResponse<ApiCollectionResponse>>(
-      `/collections/${id}`,
-      COLLECTIONS_API
-    );
+    const { data } = await apiClient.get<ApiResponse<ApiCollectionResponse>>(`/collections/${id}`);
     return normalizeCollection(data.data);
   } catch (error) {
     console.error('❌ [getCollection] Error:', error instanceof Error ? error.message : error);
@@ -59,8 +53,7 @@ export async function createCollection(payload: CreateCollectionData): Promise<C
   try {
     const { data } = await apiClient.post<ApiResponse<ApiCollectionResponse>>(
       '/collections',
-      payload,
-      COLLECTIONS_API
+      payload
     );
     return normalizeCollection(data.data);
   } catch (error) {
@@ -76,8 +69,7 @@ export async function updateCollection(
   try {
     const { data } = await apiClient.patch<ApiResponse<ApiCollectionResponse>>(
       `/collections/${id}`,
-      payload,
-      COLLECTIONS_API
+      payload
     );
     return normalizeCollection(data.data);
   } catch (error) {
@@ -88,7 +80,7 @@ export async function updateCollection(
 
 export async function deleteCollections(ids: string[]): Promise<void> {
   try {
-    await apiClient.delete('/collections', { ...COLLECTIONS_API, data: { ids } });
+    await apiClient.delete('/collections', { data: { ids } });
   } catch (error) {
     console.error('❌ [deleteCollections] Error:', error instanceof Error ? error.message : error);
     throw error;
@@ -104,7 +96,7 @@ export async function getCollectionProductsPage(
       code: number;
       message: string;
       data: { products: ApiProductResponse[]; meta: ProductsMeta };
-    }>(`/collections/${collectionId}/products`, { ...COLLECTIONS_API, params: { page } });
+    }>(`/collections/${collectionId}/products`, { params: { page } });
     return {
       products: data.data.products.map(normalizeProduct),
       meta: data.data.meta,
@@ -123,7 +115,7 @@ export async function addProductsToCollection(
   productIds: string[]
 ): Promise<void> {
   try {
-    await apiClient.post(`/collections/${collectionId}/products`, { productIds }, COLLECTIONS_API);
+    await apiClient.post(`/collections/${collectionId}/products`, { productIds });
   } catch (error) {
     console.error(
       '❌ [addProductsToCollection] Error:',
@@ -139,7 +131,6 @@ export async function removeProductsFromCollection(
 ): Promise<void> {
   try {
     await apiClient.delete(`/collections/${collectionId}/products`, {
-      ...COLLECTIONS_API,
       data: { productIds },
     });
   } catch (error) {

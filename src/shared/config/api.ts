@@ -5,30 +5,16 @@ import { authStorage } from '@/features/auth/utils/storage';
 import { getAccessToken, refreshSession } from '@/features/auth/utils/session';
 import { useNetworkLogStore } from '@/shared/utils/network-log-store';
 
-export const API_CONFIG = {
-  baseUrl: process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001/api',
-};
-
-// APIs serverless con el mismo contrato que Nest. Sin la variable se usa Nest.
-// users: lambda-users-v1 (output api_users_base_url).
-// tenants: lambda-tenants-v1 (output api_tenants_base_url, con authorizer).
-// products: lambda-products-v1 (output api_products_base_url).
-// collections: lambda-collections-v1 (output api_collections_base_url).
-export const USERS_API = { baseURL: process.env.EXPO_PUBLIC_USERS_API_URL || API_CONFIG.baseUrl };
-export const TENANTS_API = {
-  baseURL: process.env.EXPO_PUBLIC_TENANTS_API_URL || API_CONFIG.baseUrl,
-};
-export const PRODUCTS_API = {
-  baseURL: process.env.EXPO_PUBLIC_PRODUCTS_API_URL || API_CONFIG.baseUrl,
-};
-export const COLLECTIONS_API = {
-  baseURL: process.env.EXPO_PUBLIC_COLLECTIONS_API_URL || API_CONFIG.baseUrl,
-};
+// API única (ctv-infrastructure-api-01), rutas /admin: todas exigen el access
+// token y la tienda sale de él.
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
+if (!API_URL)
+  console.warn('[API] EXPO_PUBLIC_API_URL está vacía: ninguna petición va a funcionar.');
 
 const isDevelopment = process.env.EXPO_PUBLIC_ENVIRONMENT === 'development';
 
 export const apiClient = axios.create({
-  baseURL: API_CONFIG.baseUrl,
+  baseURL: API_URL,
   headers: { 'Content-Type': 'application/json' },
 });
 
